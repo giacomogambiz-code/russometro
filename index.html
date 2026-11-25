@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<meta name="apple-mobile-web-app-capable" content="no">
+<title>Russometro</title>
+<link rel="icon" href="data:,">
+<style>
+/* VOICE: calmo, notturno, preciso: uno strumento da comodino.
+   IDEA: un registratore da laboratorio del sonno visto di notte.
+   PICTURE: la linea della notte (russate ogni 5 minuti) e la settimana a barre.
+   COLOUR and TYPE: blu notte profondo, inchiostro chiaro, lavanda per il russare, ambra per gli interventi; system-ui.
+   LAYOUT: una colonna, navigazione in alto, cifre grandi, grafici a tutta larghezza. */
+:root{color-scheme:dark;--bg:#070b18;--panel:#10172c;--line:#222c4a;--ink:#e8ebf7;--mute:#9aa4c4;--snore:#8f9bff;--alert:#ffb454;--good:#5fd39a;--bad:#ff7a6b}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:rgba(7,11,24,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) max(4vw,14px) 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.brand svg{flex:none}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+nav button{flex:1 1 auto;background:none;border:0;color:var(--mute);font:600 14px system-ui;padding:12px 6px;min-height:44px;border-bottom:2px solid transparent;cursor:pointer}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--snore)}
+main{max-width:860px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+h1{font-size:clamp(26px,6vw,40px);line-height:1.1;margin:6px 0 10px;text-wrap:balance}
+h2{font-size:20px;margin:28px 0 10px}
+p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:#1a2342;color:var(--ink);font:600 16px system-ui;cursor:pointer}
+.btn.big{width:100%;min-height:64px;font-size:20px;background:var(--snore);color:#0b1030;border:0}
+.btn.warn{background:#3a1c22;border-color:#5a2a33;color:#ffd2cc}
+.btn:focus-visible,nav button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--alert);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ul.check{padding-left:20px;margin:8px 0 16px}ul.check li{margin:4px 0}
+.toggle{display:flex;gap:12px;align-items:center;min-height:44px}
+.toggle input{width:22px;height:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:240px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;white-space:nowrap;display:none;z-index:3}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+select,input[type=file]{font:16px system-ui;background:#1a2342;color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;max-width:100%}
+.set{display:grid;gap:4px;margin:14px 0}
+.set label{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.set output{color:var(--snore);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--snore)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{background:none;border:0;color:var(--mute);font:600 14px system-ui;padding:0 12px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#1f2a52;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600}
+.scroll{overflow-x:auto}
+.clip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.clip audio{flex:1 1 220px;height:40px}
+.pill{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#1f2a52;color:var(--mute)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+/* schermata notturna */
+#nightRec{text-align:center;padding-top:6vh}
+#clock{font-size:clamp(64px,22vw,140px);font-weight:200;font-variant-numeric:tabular-nums;color:#5b6690;line-height:1}
+#recInfo{color:#5b6690;margin:14px 0 22px}
+.meter{height:10px;border-radius:99px;background:#121a30;overflow:hidden;max-width:420px;margin:0 auto}
+.meter i{display:block;height:100%;width:0;background:#3c4778;transition:width .1s}
+.meter i.hot{background:var(--snore)}
+#blackout{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#222a44;align-items:flex-end;justify-content:center;padding-bottom:40px;font-size:14px}
+.note{border-left:3px solid var(--alert);padding:8px 12px;background:#1b1a22;border-radius:6px;margin:12px 0;font-size:15px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M17 3a10 10 0 1 0 6 16A9 9 0 0 1 17 3z" fill="#8f9bff"/><path d="M5 22h3M10 20h6M18 22h3" stroke="#ffb454" stroke-width="2" stroke-linecap="round"/></svg>Russometro</div>
+  <nav id="nav">
+    <button data-v="notte">Notte</button><button data-v="resoconto">Resoconto</button><button data-v="settimana">Settimana</button><button data-v="impostazioni">Impostazioni</button>
+  </nav>
+</header>
+<main>
+  <!-- NOTTE -->
+  <section id="v-notte">
+    <div id="nightIdle">
+      <h1>Pronto per dormire?</h1>
+      <p class="mute">Il Russometro ascolta tutta la notte, conta le russate, salva i momenti peggiori e, quando russi a lungo, suona piano per farti cambiare posizione.</p>
+      <div class="card">
+        <b>Prima di iniziare</b>
+        <ul class="check">
+          <li>Telefono <b>in carica</b>, sul comodino, a 30–60 cm dalla testa.</li>
+          <li>Modalità silenzioso <b>disattivata</b> e volume a metà o più.</li>
+          <li>Lascia questa pagina aperta: lo schermo resterà acceso ma nero.</li>
+        </ul>
+        <label class="toggle"><input type="checkbox" id="alertsTonight"> Interventi sonori attivi stanotte</label>
+        <p class="small mute">Disattivali ogni tanto (es. 2 notti a settimana): così il confronto ti dice se gli interventi funzionano davvero.</p>
+        <button class="btn big" id="startBtn">Inizia la notte</button>
+        <p class="small mute" id="startMsg"></p>
+      </div>
+      <div id="lastNightBox"></div>
+    </div>
+    <div id="nightRec" class="hidden">
+      <div id="clock">--:--</div>
+      <div id="recInfo">Calibrazione del rumore di fondo…</div>
+      <div class="meter"><i id="meter"></i></div>
+      <div class="row" style="justify-content:center;margin-top:34px">
+        <button class="btn" id="darkBtn">Oscura schermo</button>
+        <button class="btn" id="testBtn">Prova suono</button>
+        <button class="btn warn" id="stopBtn">Ferma la notte</button>
+      </div>
+      <p class="small" style="color:#3c4568;margin-top:22px" id="wlMsg"></p>
+    </div>
+  </section>
+
+  <!-- RESOCONTO -->
+  <section id="v-resoconto" class="hidden">
+    <div class="row" style="justify-content:space-between">
+      <select id="nightSel" aria-label="Scegli la notte"></select>
+    </div>
+    <div id="report"></div>
+  </section>
+
+  <!-- SETTIMANA -->
+  <section id="v-settimana" class="hidden">
+    <h1 id="weekTitle">La tua settimana</h1>
+    <div class="row">
+      <div class="seg" id="metricSeg">
+        <button data-m="pct">% della notte</button><button data-m="ph">Russate/ora</button><button data-m="al">Interventi</button>
+      </div>
+    </div>
+    <div class="fig" id="weekFig"><svg id="weekSvg"></svg><div class="tip" id="weekTip"></div></div>
+    <div class="legend"><span><i style="background:var(--snore)"></i>Notte con interventi</span><span><i style="background:#4a5384"></i>Notte senza interventi</span><span><i style="background:none;border-top:2px dashed var(--mute);border-radius:0;height:0;width:16px"></i>Media 7 notti</span></div>
+    <div id="cmpBox"></div>
+    <h2>Tutte le notti</h2>
+    <div class="scroll"><table id="allTable"></table></div>
+  </section>
+
+  <!-- IMPOSTAZIONI -->
+  <section id="v-impostazioni" class="hidden">
+    <h1>Impostazioni</h1>
+    <div class="card">
+      <div class="set"><label for="sSens">Sensibilità <output id="oSens"></output></label><input type="range" id="sSens" min="5" max="20" step="1"><span class="small mute">dB sopra il rumore di fondo. Più basso = rileva russate più deboli (e più falsi allarmi).</span></div>
+      <div class="set"><label for="sNeed">Russate di fila prima di intervenire <output id="oNeed"></output></label><input type="range" id="sNeed" min="2" max="12" step="1"></div>
+      <div class="set"><label for="sDelay">Nessun intervento nei primi <output id="oDelay"></output></label><input type="range" id="sDelay" min="0" max="60" step="5"><span class="small mute">Lascia il tempo di addormentarti.</span></div>
+      <div class="set"><label for="sCool">Pausa minima tra interventi <output id="oCool"></output></label><input type="range" id="sCool" min="2" max="30" step="1"></div>
+      <div class="set"><label for="sMax">Interventi massimi per notte <output id="oMax"></output></label><input type="range" id="sMax" min="1" max="20" step="1"></div>
+      <div class="set"><label for="sVol">Volume del suono <output id="oVol"></output></label><input type="range" id="sVol" min="5" max="100" step="5"></div>
+      <div class="set"><label for="sSound">Tipo di suono</label><select id="sSound"><option value="campanella">Campanella dolce</option><option value="onde">Onda bassa</option><option value="bip">Bip deciso</option></select></div>
+      <div class="row"><button class="btn" data-test="1">Prova livello 1</button><button class="btn" data-test="2">Livello 2</button><button class="btn" data-test="3">Livello 3</button></div>
+      <p class="small mute" style="margin-top:8px">Se continui a russare dopo un intervento, il suono sale di livello (max 3) ogni 45 secondi.</p>
+    </div>
+    <h2>Dati</h2>
+    <div class="card">
+      <p class="small mute">Tutto resta su questo telefono, in questo browser. Non viene inviato nulla. Fai un backup ogni tanto.</p>
+      <div class="row">
+        <button class="btn" id="exportBtn">Scarica backup</button>
+        <label class="btn" for="importFile">Ripristina backup</label><input type="file" id="importFile" accept="application/json" class="hidden">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="demoBtn">Carica notti di esempio</button>
+        <button class="btn warn" id="wipeBtn">Cancella tutto</button>
+      </div>
+      <p class="small mute" id="dataMsg"></p>
+    </div>
+    <p class="small mute" style="margin-top:20px">Il Russometro non è un dispositivo medico. Se nelle registrazioni senti pause nel respiro seguite da rantoli, o di giorno sei molto stanco, parlane con un medico.</p>
+  </section>
+</main>
+<div id="blackout">tocca due volte per riaccendere</div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0');
+const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.round((s%3600)/60);return h?`${h} h ${pad(m)} min`:`${m} min`};
+const fmt=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('it-IT',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+const GG=['dom','lun','mar','mer','gio','ven','sab'];
+
+/* ---------- impostazioni ---------- */
+const DEF={sens:10,need:4,delay:20,cool:10,max:6,vol:50,sound:'campanella',alerts:true};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(localStorage.getItem('rm-settings')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('rm-settings',JSON.stringify(S))}catch(e){}};
+
+/* ---------- database (IndexedDB) ---------- */
+let DB=null;
+const dbOpen=()=>new Promise(res=>{try{const r=indexedDB.open('russometro',1);
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('nights',{keyPath:'id'});const c=d.createObjectStore('clips',{keyPath:'id'});c.createIndex('night','night')};
+  r.onsuccess=()=>{DB=r.result;res(DB)};r.onerror=()=>res(null)}catch(e){res(null)}});
+const tx=(st,mode,fn)=>new Promise((res,rej)=>{if(!DB)return res(null);const t=DB.transaction(st,mode);const o=t.objectStore(st);const r=fn(o);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
+const dbPut=(st,v)=>tx(st,'readwrite',o=>o.put(v));
+const dbAll=st=>tx(st,'readonly',o=>o.getAll()).then(r=>r||[]);
+const dbDel=(st,k)=>tx(st,'readwrite',o=>o.delete(k));
+const clipsOf=id=>tx('clips','readonly',o=>o.index('night').getAll(id)).then(r=>r||[]);
+let NIGHTS=[];const real=n=>(n.end-n.start)>=1800000;
+const reload=async()=>{NIGHTS=(await dbAll('nights')).sort((a,b)=>b.start-a.start)};
+
+/* ---------- statistiche di una notte ---------- */
+function stats(n){
+  const tot=Math.max(1,(n.end-n.start)/1000-(n.gap||0));
+  const sn=n.snores||[], runs=n.runs||[], al=n.alerts||[];
+  let snoreT=0,longest=0;
+  for(const r of runs){const span=Math.max(r[1]-r[0],3);snoreT+=span;longest=Math.max(longest,span)}
+  const peaks=sn.map(s=>s[2]);
+  return {tot,count:sn.length,ph:sn.length/(tot/3600),pct:Math.min(100,snoreT/tot*100),snoreT,longest,
+    peak:peaks.length?Math.max(...peaks):0,avg:peaks.length?peaks.reduce((a,b)=>a+b,0)/peaks.length:0,
+    alerts:al.length,ok:al.filter(a=>a[2]===true).length,first:sn.length?n.start+sn[0][0]*1000:null,last:sn.length?n.start+sn[sn.length-1][0]*1000:null,
+    noises:n.noises||0,episodes:runs.length};
+}
+const dayKey=ms=>{const d=new Date(ms);if(d.getHours()<12)d.setDate(d.getDate()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const dayLabel=k=>{const [y,m,d]=k.split('-').map(Number);const dt=new Date(y,m-1,d);return GG[dt.getDay()]+' '+d};
+
+/* ---------- navigazione ---------- */
+const VIEWS=['notte','resoconto','settimana','impostazioni'];
+function show(v){if(!VIEWS.includes(v))v='notte';for(const x of VIEWS)$('#v-'+x).classList.toggle('hidden',x!==v);
+  $$('#nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  if(v==='resoconto')renderReportSel();if(v==='settimana')renderWeek();if(v==='notte')renderIdle();
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);window.scrollTo(0,0)}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!REC)show(b.dataset.v)});
+
+/* ---------- suono di intervento ---------- */
+let AC=null;
+const getAC=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
+function play(level){
+  const c=getAC(),t=c.currentTime+0.05,amp=(S.vol/100)*[0,.3,.6,1][level];
+  const out=c.createGain();out.gain.value=amp;out.connect(c.destination);
+  const tone=(f,st,len,type='sine')=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(1,st+.04);g.gain.exponentialRampToValueAtTime(.001,st+len);
+    o.connect(g);g.connect(out);o.start(st);o.stop(st+len+.05)};
+  const reps=level;
+  for(let r=0;r<reps;r++){const b=t+r*1.6;
+    if(S.sound==='campanella'){tone(660,b,1.3);tone(990,b+.35,1.2)}
+    else if(S.sound==='onde'){tone(220,b,1.5,'triangle');tone(330,b+.2,1.3,'sine')}
+    else{tone(1200,b,.25,'square');tone(1200,b+.4,.25,'square')}}
+  return reps*1600+1500;
+}
+$$('[data-test]').forEach(b=>b.addEventListener('click',()=>play(+b.dataset.test)));
+
+/* ---------- registrazione notturna ---------- */
+let REC=null;
+const SR8=8000, RING=SR8*14;
+async function startNight(){
+  const msg=$('#startMsg');msg.textContent='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Questo browser non dà accesso al microfono. Apri la pagina in Safari (https).';return}
+  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+  const ctx=getAC();
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){msg.textContent='Permesso del microfono negato. Abilitalo nelle impostazioni del sito in Safari e riprova.';return}
+  const src=ctx.createMediaStreamSource(stream);
+  const an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;src.connect(an);
+  const proc=ctx.createScriptProcessor(4096,1,1);const mute=ctx.createGain();mute.gain.value=0;src.connect(proc);proc.connect(mute);mute.connect(ctx.destination);
+  const ring=new Int16Array(RING);let rpos=0,acc=0,cnt=0,ph=0;const ratio=ctx.sampleRate/SR8;
+  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){acc+=x[i];cnt++;ph+=1;if(ph>=ratio){ph-=ratio;const v=Math.max(-1,Math.min(1,acc/cnt*1.5));ring[rpos]=v*32767;rpos=(rpos+1)%RING;acc=0;cnt=0}}};
+  const now=Date.now();
+  const night={id:now,start:now,end:now,alertsOn:$('#alertsTonight').checked,snores:[],runs:[],alerts:[],noises:0,mins:[],gap:0,clips:0};
+  S.alerts=night.alertsOn;saveS();
+  const bin=ctx.sampleRate/an.fftSize,lo=Math.round(60/bin),mid=Math.round(1000/bin),hi=Math.min(an.frequencyBinCount-1,Math.round(8000/bin));
+  REC={ctx,stream,src,an,proc,mute,ring,getPos:()=>rpos,night,td:new Float32Array(an.fftSize),fd:new Float32Array(an.frequencyBinCount),lo,mid,hi,
+    floor:null,calib:[],ev:null,above:0,below:0,lastCand:0,run:null,muteUntil:0,lastAlert:0,lastLevel:0,lastClip:0,lastTick:now,minSum:0,minN:0,minIdx:0,dirty:false,lastSave:now,stopArm:0,lastDb:-100};
+  REC.timer=setInterval(tick,50);
+  REC.saver=setInterval(()=>saveNight(false),60000);
+  await wake();
+  $('#nightIdle').classList.add('hidden');$('#nightRec').classList.remove('hidden');
+  updateClock();REC.clk=setInterval(updateClock,10000);
+}
+async function wake(){try{if('wakeLock' in navigator){REC.wl=await navigator.wakeLock.request('screen');$('#wlMsg').textContent='Lo schermo resterà acceso ✓ Tieni il telefono in carica.'}else $('#wlMsg').textContent='Questo browser non tiene acceso lo schermo da solo: imposta Blocco automatico su «Mai» in Impostazioni → Schermo e luminosità.'}catch(e){$('#wlMsg').textContent='Non riesco a tenere acceso lo schermo: imposta Blocco automatico su «Mai».'}}
+document.addEventListener('visibilitychange',()=>{if(REC&&document.visibilityState==='visible'){wake();if(REC.ctx.state!=='running')REC.ctx.resume()}});
+function updateClock(){if(!REC)return;try{if(REC.ctx.state!=='running')REC.ctx.resume()}catch(e){}const n=REC.night,el=(Date.now()-n.start)/1000;$('#clock').textContent=hm(Date.now());
+  $('#recInfo').textContent=REC.floor===null?'Calibrazione del rumore di fondo…':`In ascolto da ${dur(el)} · ${n.snores.length} russate · ${n.alerts.length} ${n.alerts.length===1?'intervento':'interventi'}${n.alertsOn?'':' (spenti)'}`}
+
+function tick(){
+  const R=REC,n=R.night,now=Date.now();
+  const gap=now-R.lastTick;if(gap>5000)n.gap+=gap/1000;R.lastTick=now;
+  R.an.getFloatTimeDomainData(R.td);let s=0;for(let i=0;i<R.td.length;i++)s+=R.td[i]*R.td[i];
+  const db=10*Math.log10(s/R.td.length+1e-12);
+  R.an.getFloatFrequencyData(R.fd);let pl=0,pa=0;for(let i=R.lo;i<=R.hi;i++){const p=Math.pow(10,R.fd[i]/10);pa+=p;if(i<=R.mid)pl+=p}
+  const lr=pa>0?pl/pa:0;
+  // calibrazione iniziale (3 s)
+  if(R.floor===null){R.calib.push(db);if(R.calib.length>=60){const c=R.calib.slice().sort((a,b)=>a-b);R.floor=c[Math.floor(c.length*.3)];updateClock()}return}
+  const rel=db-R.floor;
+  // minuto
+  const mi=Math.floor((now-n.start)/60000);if(mi!==R.minIdx){if(R.minN)n.mins[R.minIdx]=Math.round(R.minSum/R.minN*10)/10;R.minIdx=mi;R.minSum=0;R.minN=0}
+  R.minSum+=Math.max(0,rel);R.minN++;
+  // misuratore
+  const m=$('#meter');m.style.width=Math.max(0,Math.min(100,rel/(S.sens*2.5)*100))+'%';m.classList.toggle('hot',!!R.ev);
+  if(now<R.muteUntil){R.ev=null;R.above=0;return}
+  // rumore di fondo adattivo (lento a salire, veloce a scendere)
+  if(!R.ev){if(db<R.floor)R.floor+=(db-R.floor)*.05;else if(rel<S.sens)R.floor+=(db-R.floor)*.0015}
+  // segmentazione eventi
+  if(!R.ev){if(rel>S.sens){R.above++;if(R.above>=3)R.ev={t0:now-R.above*50,peak:rel,lr:lr,k:1}}else R.above=0}
+  else{const e=R.ev;e.peak=Math.max(e.peak,rel);e.lr+=lr;e.k++;
+    if(rel<S.sens-3){R.below++;if(R.below>=6)endEvent(now-R.below*50)}else R.below=0;
+    if(R.ev&&now-e.t0>6000)endEvent(now)}
+  // chiusura episodio
+  if(R.run&&now-R.lastCand>12000)closeRun();
+  // esito interventi
+  for(const a of n.alerts)if(a[2]===null&&(now-n.start)/1000-a[0]>180)a[2]=true;
+}
+function endEvent(tEnd){
+  const R=REC,e=R.ev;R.ev=null;R.above=0;R.below=0;
+  const d=tEnd-e.t0,lr=e.lr/e.k;
+  if(d<250)return;
+  if(d<=4500&&lr>0.5)candidate(e.t0,d,e.peak);else REC.night.noises++;
+}
+function candidate(t0,d,peak){
+  const R=REC,n=R.night,ts=Math.round((t0-n.start)/100)/10,item=[ts,Math.round(d),Math.round(peak*10)/10];
+  const gap=t0-R.lastCand;R.lastCand=t0;
+  if(R.run&&gap>=1200&&gap<=12000){
+    if(R.run.count===1)n.snores.push(R.run.first);
+    n.snores.push(item);R.run.count++;R.run.end=ts+d/1000;
+    for(const a of n.alerts)if(a[2]===null&&ts-a[0]>3&&ts-a[0]<=180)a[2]=false;
+    maybeAlert(t0);maybeClip(t0);
+  }else{if(R.run)closeRun();R.run={start:ts,end:ts+d/1000,count:1,first:item,alerted:false,clipped:false}}
+  updateClock();
+}
+function closeRun(){const R=REC,r=R.run;R.run=null;if(r&&r.count>=2)R.night.runs.push([r.start,Math.round(r.end*10)/10,r.count])}
+function maybeAlert(t){
+  const R=REC,n=R.night;if(!n.alertsOn||n.alerts.length>=S.max)return;
+  if((t-n.start)/60000<S.delay||R.run.count<S.need)return;
+  let level;
+  if(R.run.alerted){if(t-R.lastAlert<45000)return;level=Math.min(3,R.lastLevel+1)}
+  else{if(R.lastAlert&&t-R.lastAlert<S.cool*60000)return;level=1}
+  const ms=play(level);R.muteUntil=Date.now()+ms;R.lastAlert=t;R.lastLevel=level;R.run.alerted=true;
+  n.alerts.push([Math.round((t-n.start)/1000),level,null]);
+}
+function maybeClip(t){
+  const R=REC;if(R.run.clipped||R.run.count<3||R.night.clips>=25||t-R.lastClip<240000)return;
+  R.run.clipped=true;R.lastClip=t;R.night.clips++;
+  const id=R.night.id+'-'+t,night=R.night.id,peak=R.run.first[2];
+  setTimeout(()=>{if(!REC)return;const pos=REC.getPos(),out=new Int16Array(RING);for(let i=0;i<RING;i++)out[i]=REC.ring[(pos+i)%RING];
+    dbPut('clips',{id,night,t,peak,wav:wav(out)}).catch(()=>{})},4000);
+}
+function wav(pcm){const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,SR8,true);v.setUint32(28,SR8*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++)v.setInt16(44+i*2,pcm[i],true);return new Blob([b],{type:'audio/wav'})}
+async function saveNight(final){const R=REC;if(!R)return;const n=R.night;n.end=Date.now();
+  if(final){if(R.run)closeRun();for(const a of n.alerts)if(a[2]===null)a[2]=true;if(R.minN)n.mins[R.minIdx]=Math.round(R.minSum/R.minN*10)/10}
+  try{await dbPut('nights',JSON.parse(JSON.stringify(n)))}catch(e){}}
+async function stopNight(){
+  const R=REC;if(!R)return;clearInterval(R.timer);clearInterval(R.saver);clearInterval(R.clk);
+  await saveNight(true);
+  try{R.stream.getTracks().forEach(t=>t.stop());R.proc.disconnect();R.src.disconnect()}catch(e){}
+  try{R.wl&&R.wl.release()}catch(e){}
+  const id=R.night.id;REC=null;$('#blackout').style.display='none';
+  $('#nightRec').classList.add('hidden');$('#nightIdle').classList.remove('hidden');
+  await reload();REPORT_ID=id;show('resoconto');
+}
+$('#startBtn').addEventListener('click',startNight);
+$('#stopBtn').addEventListener('click',()=>{if(!REC)return;const b=$('#stopBtn');
+  if(Date.now()-REC.stopArm<4000){stopNight();return}REC.stopArm=Date.now();b.textContent='Tocca di nuovo per fermare';setTimeout(()=>b.textContent='Ferma la notte',4000)});
+$('#testBtn').addEventListener('click',()=>{if(REC){REC.muteUntil=Date.now()+play(1)}});
+$('#darkBtn').addEventListener('click',()=>{$('#blackout').style.display='flex'});
+let lastTap=0;$('#blackout').addEventListener('click',()=>{const t=Date.now();if(t-lastTap<500)$('#blackout').style.display='none';lastTap=t});
+window.addEventListener('beforeunload',e=>{if(REC){saveNight(false);e.preventDefault();e.returnValue=''}});
+
+/* ---------- schermata iniziale ---------- */
+function renderIdle(){$('#alertsTonight').checked=S.alerts;const box=$('#lastNightBox');
+  if(!NIGHTS.length){box.innerHTML='';return}const n=NIGHTS[0],s=stats(n);
+  box.innerHTML=`<h2>Ultima notte · ${dayLabel(dayKey(n.start))}</h2><div class="stats">
+  <div class="stat"><b>${fmt(s.pct)}%</b><span>della notte russando</span></div>
+  <div class="stat"><b>${fmt(s.ph)}</b><span>russate all'ora</span></div>
+  <div class="stat"><b>${s.alerts}</b><span>interventi (${s.ok} efficaci)</span></div></div>`}
+
+/* ---------- resoconto ---------- */
+let REPORT_ID=null;
+function avg7(before){const prev=NIGHTS.filter(x=>x.start<before&&real(x)).slice(0,7).map(stats);if(!prev.length)return null;
+  const m=k=>prev.reduce((a,b)=>a+b[k],0)/prev.length;return {pct:m('pct'),ph:m('ph'),n:prev.length}}
+function renderReportSel(){const sel=$('#nightSel');
+  if(!NIGHTS.length){sel.classList.add('hidden');$('#report').innerHTML='<h1>Nessuna notte registrata</h1><p class="mute">Stasera premi «Inizia la notte»: domattina qui troverai il resoconto. Per vedere come appare, carica le notti di esempio da Impostazioni.</p>';return}
+  sel.classList.remove('hidden');
+  if(!NIGHTS.find(n=>n.id===REPORT_ID))REPORT_ID=NIGHTS[0].id;
+  sel.innerHTML=NIGHTS.map(n=>`<option value="${n.id}">${dayLabel(dayKey(n.start))} · ${hm(n.start)}–${hm(n.end)}${n.demo?' (esempio)':''}</option>`).join('');
+  sel.value=REPORT_ID;renderReport()}
+$('#nightSel').addEventListener('change',e=>{REPORT_ID=+e.target.value;renderReport()});
+async function renderReport(){
+  const n=NIGHTS.find(x=>x.id===REPORT_ID);if(!n)return;const s=stats(n),a=avg7(n.start);
+  let cmp='';if(a){const d=s.pct-a.pct;cmp=Math.abs(d)<1?`In linea con la media delle ${a.n} notti precedenti (${fmt(a.pct)}%).`:
+    `${d<0?'<span class="ok">▼':'<span class="no">▲'} ${fmt(Math.abs(d))} punti</span> rispetto alla media delle ${a.n} notti precedenti (${fmt(a.pct)}%).`}
+  const head=s.count===0?'Notte silenziosa: nessuna russata rilevata':`Hai russato per ${dur(s.snoreT)}, il ${fmt(s.pct)}% della notte`;
+  const al=n.alerts||[];
+  $('#report').innerHTML=`<h1>${head}</h1><p class="mute">${cmp||'Prima notte registrata: dalla prossima vedrai il confronto.'}${n.demo?' <span class="pill">dati di esempio</span>':''}${real(n)?'':' <span class="pill">registrazione di prova: sotto i 30 minuti non entra nelle medie</span>'}</p>
+  <div class="stats">
+    <div class="stat"><b>${dur(s.tot)}</b><span>registrata (${hm(n.start)}–${hm(n.end)})</span></div>
+    <div class="stat"><b>${s.count}</b><span>russate · ${fmt(s.ph)}/ora</span></div>
+    <div class="stat"><b>${s.episodes}</b><span>episodi · il più lungo ${dur(s.longest)}</span></div>
+    <div class="stat"><b>+${fmt(s.avg)} dB</b><span>intensità media · picco +${fmt(s.peak)} dB</span></div>
+    <div class="stat"><b>${n.alertsOn?s.alerts:'spenti'}</b><span>${n.alertsOn?`interventi · ${s.ok} efficaci`:'interventi stanotte'}</span></div>
+    <div class="stat"><b>${s.first?hm(s.first):'–'}</b><span>prima russata · ultima ${s.last?hm(s.last):'–'}</span></div>
+    <div class="stat"><b>${s.noises}</b><span>altri rumori / movimenti</span></div>
+    ${n.gap>60?`<div class="stat"><b>${dur(n.gap)}</b><span>pagina in pausa (schermo spento?)</span></div>`:''}
+  </div>
+  <h2>La notte, ogni 5 minuti</h2>
+  <div class="fig" id="nightFig"><svg id="nightSvg"></svg><div class="tip" id="nightTip"></div></div>
+  <div class="legend"><span><i style="background:var(--snore)"></i>Russate ogni 5 minuti</span><span><i style="background:#3a4366"></i>Rumore ambiente</span><span><i style="background:var(--alert);border-radius:50%"></i>Intervento sonoro</span></div>
+  ${al.length?`<h2>Interventi</h2><div class="scroll"><table><tr><th>Ora</th><th>Livello</th><th>Esito</th></tr>${al.map(x=>`<tr><td>${hm(n.start+x[0]*1000)}</td><td>${x[1]}</td><td class="${x[2]?'ok':'no'}">${x[2]?'✓ silenzio per 3 min':'✗ hai continuato'}</td></tr>`).join('')}</table></div>`:''}
+  <h2>Momenti registrati</h2><div id="clips"><p class="small mute">Caricamento…</p></div>
+  <div class="row" style="margin-top:24px"><button class="btn warn" id="delNight">Elimina questa notte</button></div>`;
+  drawNight(n);
+  const cl=(await clipsOf(n.id)).sort((x,y)=>x.t-y.t);
+  $('#clips').innerHTML=cl.length?cl.map((c,i)=>`<div class="clip"><span class="pill">${hm(c.t)}</span><audio controls preload="none" data-i="${i}"></audio></div>`).join('')+'<p class="small mute">14 secondi per ogni episodio lungo. Ascoltali: se senti pause e rantoli, parlane con un medico.</p>':'<p class="small mute">Nessuna registrazione salvata per questa notte.</p>';
+  $$('#clips audio').forEach(el=>{el.src=URL.createObjectURL(cl[+el.dataset.i].wav)});
+  const del=$('#delNight');del.addEventListener('click',async()=>{if(del.dataset.arm){await dbDel('nights',n.id);for(const c of cl)await dbDel('clips',c.id);await reload();REPORT_ID=null;renderReportSel();return}
+    del.dataset.arm=1;del.textContent='Tocca di nuovo per eliminare';setTimeout(()=>{delete del.dataset.arm;del.textContent='Elimina questa notte'},4000)});
+}
+function drawNight(n){
+  const svg=$('#nightSvg'),tip=$('#nightTip');
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+    const P={l:30,r:8,t:22,b:26},iw=W-P.l-P.r,ih=H-P.t-P.b;
+    const totS=(n.end-n.start)/1000,nb=Math.max(1,Math.ceil(totS/300)),bins=new Array(nb).fill(0);
+    for(const s of n.snores||[])bins[Math.min(nb-1,Math.floor(s[0]/300))]++;
+    const noise=new Array(nb).fill(0),nc=new Array(nb).fill(0);(n.mins||[]).forEach((v,i)=>{if(v==null)return;const b=Math.min(nb-1,Math.floor(i/5));noise[b]+=v;nc[b]++});
+    const mx=Math.max(4,...bins),y=v=>P.t+ih-v/mx*ih,bw=iw/nb,gap=bw>6?2:0;
+    const nmx=Math.max(3,...noise.map((v,i)=>nc[i]?v/nc[i]:0));
+    let g='';
+    const ticks=[0,Math.round(mx/2),mx];for(const t of ticks)g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y(t)}" y2="${y(t)}" stroke="#1c2442"/><text x="${P.l-6}" y="${y(t)+4}" fill="#7d87a8" font-size="11" text-anchor="end">${t}</text>`;
+    // rumore ambiente come area bassa
+    let path=`M${P.l},${P.t+ih}`;noise.forEach((v,i)=>{const a=nc[i]?v/nc[i]:0;path+=`L${P.l+i*bw+bw/2},${P.t+ih-a/nmx*ih*.35}`});path+=`L${P.l+iw},${P.t+ih}Z`;
+    g+=`<path d="${path}" fill="#3a4366" opacity=".55"/>`;
+    bins.forEach((v,i)=>{if(!v)return;const x=P.l+i*bw+gap/2,w=Math.max(1,bw-gap),yy=y(v),h=P.t+ih-yy,r=Math.min(4,w/2,h);
+      g+=`<path d="M${x},${P.t+ih}V${yy+r}Q${x},${yy} ${x+r},${yy}H${x+w-r}Q${x+w},${yy} ${x+w},${yy+r}V${P.t+ih}Z" fill="#8f9bff"/>`});
+    for(const a of n.alerts||[]){const x=P.l+a[0]/totS*iw;g+=`<line x1="${x}" x2="${x}" y1="${P.t-4}" y2="${P.t+ih}" stroke="#ffb454" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/><circle cx="${x}" cy="${P.t-8}" r="5" fill="#ffb454" stroke="#070b18" stroke-width="2"/>`}
+    // asse orario
+    const step=W<520?7200:3600;let t0=Math.ceil(n.start/(step*1000))*step*1000;
+    for(let t=t0;t<n.end;t+=step*1000){const x=P.l+(t-n.start)/1000/totS*iw;g+=`<text x="${x}" y="${H-6}" fill="#7d87a8" font-size="11" text-anchor="middle">${hm(t)}</text>`}
+    g+=`<rect x="${P.l}" y="0" width="${iw}" height="${H}" fill="transparent" id="nh"/>`;
+    svg.innerHTML=g;
+    $('#nh').onpointermove=e=>{const r=svg.getBoundingClientRect(),x=e.clientX-r.left,i=Math.max(0,Math.min(nb-1,Math.floor((x-P.l)/bw)));
+      tip.style.display='block';tip.textContent=`${hm(n.start+i*300000)}–${hm(n.start+(i+1)*300000)} · ${bins[i]} russate`;tip.style.left=Math.min(W-170,Math.max(0,x-60))+'px';tip.style.top='0px'};
+    $('#nh').onpointerleave=()=>tip.style.display='none'};
+  if(window._nro)window._nro.disconnect();window._nro=new ResizeObserver(draw);window._nro.observe(svg);draw();
+}
+
+/* ---------- settimana ---------- */
+let METRIC='pct';
+const MET={pct:{lab:'% della notte russando',f:s=>s.pct,u:'%',d:0},ph:{lab:'russate all\'ora',f:s=>s.ph,u:'',d:0},al:{lab:'interventi',f:s=>s.alerts,u:'',d:0}};
+$('#metricSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;METRIC=b.dataset.m;renderWeek()});
+function weekData(){const today=dayKey(Date.now()),[y,m,d]=today.split('-').map(Number),days=[];
+  for(let i=6;i>=0;i--){const dt=new Date(y,m-1,d-i);const k=dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate());
+    const ns=NIGHTS.filter(n=>dayKey(n.start)===k&&real(n));days.push({k,n:ns.sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0]||null})}return days}
+function renderWeek(){
+  $$('#metricSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===METRIC));
+  const days=weekData(),M=MET[METRIC],vals=days.map(x=>x.n?M.f(stats(x.n)):null),have=vals.filter(v=>v!==null);
+  const av=have.length?have.reduce((a,b)=>a+b,0)/have.length:null;
+  $('#weekTitle').textContent=have.length?`Ultimi 7 giorni: in media ${fmt(av,METRIC==='al'?1:0)}${M.u} ${METRIC==='pct'?'della notte russando':M.lab}`:'Ancora nessuna notte questa settimana';
+  const svg=$('#weekSvg'),tip=$('#weekTip');
+  const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const P={l:8,r:8,t:26,b:30},iw=W-P.l-P.r,ih=H-P.t-P.b;
+    const mx=Math.max(METRIC==='pct'?20:4,...have)*1.1,bw=iw/7,w=Math.min(56,bw*.62);let g='';
+    days.forEach((x,i)=>{const cx=P.l+bw*i+bw/2,v=vals[i];
+      g+=`<text x="${cx}" y="${H-8}" fill="${i===6?'#e8ebf7':'#7d87a8'}" font-size="12" font-weight="${i===6?700:400}" text-anchor="middle">${dayLabel(x.k)}</text>`;
+      if(v===null){g+=`<text x="${cx}" y="${P.t+ih-6}" fill="#4a5378" font-size="12" text-anchor="middle">–</text>`;return}
+      const h=Math.max(2,v/mx*ih),yy=P.t+ih-h,r=Math.min(4,h);
+      g+=`<path class="wb" data-i="${i}" d="M${cx-w/2},${P.t+ih}V${yy+r}Q${cx-w/2},${yy} ${cx-w/2+r},${yy}H${cx+w/2-r}Q${cx+w/2},${yy} ${cx+w/2},${yy+r}V${P.t+ih}Z" fill="${x.n.alertsOn?'#8f9bff':'#4a5384'}"/>`;
+      g+=`<text x="${cx}" y="${yy-7}" fill="#e8ebf7" font-size="13" font-weight="600" text-anchor="middle">${fmt(v)}${M.u}</text>`});
+    g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${P.t+ih}" y2="${P.t+ih}" stroke="#2a3456"/>`;
+    if(av!==null){const ya=P.t+ih-av/mx*ih;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${ya}" y2="${ya}" stroke="#9aa4c4" stroke-dasharray="5 4" stroke-width="1.5"/>`}
+    svg.innerHTML=g;
+    svg.querySelectorAll('.wb').forEach(p=>{p.onpointerenter=p.onclick=e=>{const i=+p.dataset.i,n=days[i].n,s=stats(n);
+      tip.style.display='block';tip.textContent=`${dayLabel(days[i].k)}: ${fmt(s.pct)}% · ${fmt(s.ph)}/h · ${s.alerts} interventi`;
+      const r=svg.getBoundingClientRect();tip.style.left=Math.min(W-200,Math.max(0,e.clientX-r.left-80))+'px';tip.style.top='0px'};p.onpointerleave=()=>tip.style.display='none';
+      p.addEventListener('dblclick',()=>{REPORT_ID=days[+p.dataset.i].n.id;show('resoconto')})})};
+  if(window._wro)window._wro.disconnect();window._wro=new ResizeObserver(draw);window._wro.observe(svg);draw();
+  // confronto con/senza interventi
+  const S2=NIGHTS.filter(real).map(n=>({on:n.alertsOn,s:stats(n)})),on=S2.filter(x=>x.on),off=S2.filter(x=>!x.on);
+  const mp=a=>a.reduce((x,y)=>x+y.s.pct,0)/a.length;
+  $('#cmpBox').innerHTML=on.length&&off.length?`<div class="note">Con gli interventi russi in media il <b>${fmt(mp(on))}%</b> della notte (${on.length} notti), senza il <b>${fmt(mp(off))}%</b> (${off.length} notti). ${mp(on)<mp(off)?'Gli interventi sembrano aiutarti.':'Per ora gli interventi non fanno differenza: prova a cambiare suono o a ridurre le russate prima di intervenire.'}</div>`:
+    `<p class="small mute" style="margin-top:12px">Registra qualche notte con gli interventi spenti per scoprire se ti aiutano davvero.</p>`;
+  $('#allTable').innerHTML=NIGHTS.length?'<tr><th>Notte</th><th>Durata</th><th>% russando</th><th>Russate/h</th><th>Interventi</th><th>Efficaci</th></tr>'+NIGHTS.map(n=>{const s=stats(n);
+    return `<tr><td><a href="#resoconto" data-id="${n.id}" style="color:var(--ink)">${dayLabel(dayKey(n.start))}</a>${n.demo?' <span class="pill">es.</span>':''}${real(n)?'':' <span class="pill">prova</span>'}</td><td>${dur(s.tot)}</td><td>${fmt(s.pct)}%</td><td>${fmt(s.ph)}</td><td>${n.alertsOn?s.alerts:'spenti'}</td><td>${s.alerts?s.ok+'/'+s.alerts:'–'}</td></tr>`}).join(''):'<tr><td class="mute">Nessuna notte</td></tr>';
+  $$('#allTable a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();REPORT_ID=+a.dataset.id;show('resoconto')}));
+}
+
+/* ---------- impostazioni ---------- */
+const SL=[['sens','Sens',v=>v+' dB'],['need','Need',v=>v],['delay','Delay',v=>v+' min'],['cool','Cool',v=>v+' min'],['max','Max',v=>v],['vol','Vol',v=>v+'%']];
+for(const [k,id,f] of SL){const el=$('#s'+id),o=$('#o'+id);el.value=S[k];o.textContent=f(S[k]);el.addEventListener('input',()=>{S[k]=+el.value;o.textContent=f(S[k]);saveS()})}
+$('#sSound').value=S.sound;$('#sSound').addEventListener('change',e=>{S.sound=e.target.value;saveS()});
+$('#exportBtn').addEventListener('click',async()=>{const data=JSON.stringify({v:1,settings:S,nights:await dbAll('nights')});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='russometro-backup-'+dayKey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();
+  $('#dataMsg').textContent='Backup creato (senza le registrazioni audio).'});
+$('#importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());for(const n of d.nights||[])if(n&&n.id&&n.start)await dbPut('nights',n);await reload();$('#dataMsg').textContent=`Ripristinate ${(d.nights||[]).length} notti.`}catch(err){$('#dataMsg').textContent='File non valido.'}});
+$('#demoBtn').addEventListener('click',async()=>{
+  const base=new Date();base.setHours(23,30,0,0);let rnd=7;const R=()=>(rnd=(rnd*9301+49297)%233280)/233280;
+  for(let i=7;i>=1;i--){const st=base.getTime()-i*86400000+Math.round(R()*40-20)*60000,len=(6.5+R()*1.5)*3600,on=i%3!==0;
+    const n={id:st,start:st,end:st+len*1000,alertsOn:on,snores:[],runs:[],alerts:[],noises:Math.round(10+R()*30),mins:[],gap:0,demo:true,clips:0};
+    for(let m=0;m<len/60;m++)n.mins.push(Math.round((1+R()*3)*10)/10);
+    let t=1800;while(t<len-600){const cnt=Math.round(6+R()*(on?25:60)),per=3.5+R()*1.5,s0=t;
+      for(let k=0;k<cnt;k++){n.snores.push([Math.round((t)*10)/10,800+Math.round(R()*900),Math.round((10+R()*14)*10)/10]);t+=per}
+      n.runs.push([s0,Math.round(t*10)/10,cnt]);
+      if(on&&cnt>=S.need&&n.alerts.length<S.max)n.alerts.push([Math.round(s0+S.need*per),1+(R()>.7?1:0),R()>.35]);
+      t+=600+R()*3000}
+    await dbPut('nights',n)}
+  await reload();$('#dataMsg').textContent='Caricate 7 notti di esempio. Guardale in Resoconto e Settimana.'});
+$('#wipeBtn').addEventListener('click',async()=>{const b=$('#wipeBtn');if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tocca di nuovo: cancella tutto';setTimeout(()=>{delete b.dataset.arm;b.textContent='Cancella tutto'},4000);return}
+  for(const n of await dbAll('nights'))await dbDel('nights',n.id);for(const c of await dbAll('clips'))await dbDel('clips',c.id);await reload();delete b.dataset.arm;b.textContent='Cancella tutto';$('#dataMsg').textContent='Dati cancellati.'});
+
+/* ---------- avvio ---------- */
+(async()=>{await dbOpen();if(!DB)$('#startMsg').textContent='Attenzione: questo browser non salva i dati (navigazione privata?).';await reload();show(location.hash.slice(1))})();
+window.addEventListener('hashchange',()=>{if(!REC)show(location.hash.slice(1))});
+}
+</script>
+</body>
+</html>
