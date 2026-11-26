@@ -165,7 +165,7 @@ th{color:var(--mute);font-weight:600}
       </div>
       <p class="small mute" id="dataMsg"></p>
     </div>
-    <p class="small mute" style="margin-top:20px">Il Russometro non è un dispositivo medico. Se nelle registrazioni senti pause nel respiro seguite da rantoli, o di giorno sei molto stanco, parlane con un medico.</p>
+    <p class="small mute" style="margin-top:20px">Versione 2 (26 nov). Il Russometro non è un dispositivo medico. Se nelle registrazioni senti pause nel respiro seguite da rantoli, o di giorno sei molto stanco, parlane con un medico.</p>
   </section>
 </main>
 <div id="blackout">tocca due volte per riaccendere</div>
@@ -178,11 +178,13 @@ const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes
 const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.round((s%3600)/60);return h?`${h} h ${pad(m)} min`:`${m} min`};
 const fmt=(x,d=0)=>Number.isFinite(x)?x.toLocaleString('it-IT',{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
 const GG=['dom','lun','mar','mer','gio','ven','sab'];
+const SR8=8000;
 
 /* ---------- impostazioni ---------- */
-const DEF={sens:10,need:4,delay:20,cool:10,max:6,vol:50,sound:'campanella',alerts:true};
+const DEF={sens:12,need:4,delay:20,cool:10,max:6,vol:85,sound:'campanella',alerts:true,v:2};
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('rm-settings')||'{}'))}catch(e){}
+if(!S.v||S.v<2){S.vol=Math.max(S.vol,85);S.sens=Math.max(S.sens,12);S.v=2;try{localStorage.setItem('rm-settings',JSON.stringify(S))}catch(e){}}
 const saveS=()=>{try{localStorage.setItem('rm-settings',JSON.stringify(S))}catch(e){}};
 
 /* ---------- database (IndexedDB) ---------- */
@@ -224,42 +226,49 @@ $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&
 /* ---------- suono di intervento ---------- */
 let AC=null;
 const getAC=()=>{if(!AC){const C=window.AudioContext||window.webkitAudioContext;AC=new C()}if(AC.state==='suspended')AC.resume();return AC};
-function play(level){
-  const c=getAC(),t=c.currentTime+0.05,amp=(S.vol/100)*[0,.3,.6,1][level];
-  const out=c.createGain();out.gain.value=amp;out.connect(c.destination);
-  const tone=(f,st,len,type='sine')=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;
-    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(1,st+.04);g.gain.exponentialRampToValueAtTime(.001,st+len);
-    o.connect(g);g.connect(out);o.start(st);o.stop(st+len+.05)};
-  const reps=level;
-  for(let r=0;r<reps;r++){const b=t+r*1.6;
-    if(S.sound==='campanella'){tone(660,b,1.3);tone(990,b+.35,1.2)}
-    else if(S.sound==='onde'){tone(220,b,1.5,'triangle');tone(330,b+.2,1.3,'sine')}
-    else{tone(1200,b,.25,'square');tone(1200,b+.4,.25,'square')}}
-  return reps*1600+1500;
+const AUD=new Audio();AUD.preload='auto';AUD.setAttribute('playsinline','');
+const SILENT=URL.createObjectURL(wav(new Int16Array(800),8000));
+function unlockAudio(){try{AUD.src=SILENT;const p=AUD.play();if(p)p.catch(()=>{})}catch(e){}}
+function chime(level){
+  const sr=22050,reps=level,len=reps*1.6+1.6,n=Math.floor(sr*len),x=new Float32Array(n);
+  const tone=(f,st,dur,type)=>{const i0=Math.floor(st*sr),i1=Math.min(n,Math.floor((st+dur)*sr));for(let i=i0;i<i1;i++){const t=i/sr-st;
+    const env=Math.min(1,t/.03)*Math.exp(-4*t/dur);let v=Math.sin(2*Math.PI*f*t);
+    if(type==='square')v=v>0?.6:-.6;else if(type==='tri')v=2/Math.PI*Math.asin(v);x[i]+=v*env}};
+  for(let r=0;r<reps;r++){const b=r*1.6;
+    if(S.sound==='campanella'){tone(660,b,1.3);tone(990,b+.35,1.2);tone(1320,b+.35,.6)}
+    else if(S.sound==='onde'){tone(220,b,1.5,'tri');tone(330,b+.2,1.3);tone(440,b+.4,1.1)}
+    else{tone(1200,b,.25,'square');tone(1200,b+.4,.25,'square');tone(1200,b+.8,.25,'square')}}
+  let pk=0;for(const v of x)pk=Math.max(pk,Math.abs(v));const g=(S.vol/100)*[0,.45,.75,1][level]/(pk||1);
+  const pcm=new Int16Array(n);for(let i=0;i<n;i++)pcm[i]=Math.round(x[i]*g*32000);
+  return {blob:wav(pcm,sr),ms:Math.round(len*1000)};
 }
-$$('[data-test]').forEach(b=>b.addEventListener('click',()=>play(+b.dataset.test)));
+function playEl(level){return new Promise(res=>{const c=chime(level);const u=URL.createObjectURL(c.blob);let done=false;
+  const fin=()=>{if(done)return;done=true;URL.revokeObjectURL(u);res(c.ms)};
+  AUD.onended=fin;AUD.onerror=fin;setTimeout(fin,c.ms+1500);AUD.src=u;AUD.volume=1;
+  const p=AUD.play();if(p)p.catch(()=>{try{const ac=getAC(),src=ac.createBufferSource();c.blob.arrayBuffer().then(ab=>ac.decodeAudioData(ab)).then(buf=>{src.buffer=buf;src.connect(ac.destination);src.start()})}catch(e){}})})}
+$$('[data-test]').forEach(b=>b.addEventListener('click',()=>{unlockAudio();setTimeout(()=>playEl(+b.dataset.test),150)}));
 
 /* ---------- registrazione notturna ---------- */
 let REC=null;
-const SR8=8000, RING=SR8*14;
+const getMic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+const RING=SR8*14;
 async function startNight(){
   const msg=$('#startMsg');msg.textContent='';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Questo browser non dà accesso al microfono. Apri la pagina in Safari (https).';return}
-  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
-  const ctx=getAC();
+  const ctx=getAC();unlockAudio();
   let stream;
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  try{stream=await getMic()}
   catch(e){msg.textContent='Permesso del microfono negato. Abilitalo nelle impostazioni del sito in Safari e riprova.';return}
   const src=ctx.createMediaStreamSource(stream);
   const an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;src.connect(an);
   const proc=ctx.createScriptProcessor(4096,1,1);const mute=ctx.createGain();mute.gain.value=0;src.connect(proc);proc.connect(mute);mute.connect(ctx.destination);
   const ring=new Int16Array(RING);let rpos=0,acc=0,cnt=0,ph=0;const ratio=ctx.sampleRate/SR8;
-  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){acc+=x[i];cnt++;ph+=1;if(ph>=ratio){ph-=ratio;const v=Math.max(-1,Math.min(1,acc/cnt*1.5));ring[rpos]=v*32767;rpos=(rpos+1)%RING;acc=0;cnt=0}}};
+  proc.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);for(let i=0;i<x.length;i++){acc+=x[i];cnt++;ph+=1;if(ph>=ratio){ph-=ratio;const v=Math.max(-1,Math.min(1,acc/cnt));ring[rpos]=v*32767;rpos=(rpos+1)%RING;acc=0;cnt=0}}};
   const now=Date.now();
-  const night={id:now,start:now,end:now,alertsOn:$('#alertsTonight').checked,snores:[],runs:[],alerts:[],noises:0,mins:[],gap:0,clips:0};
+  const night={id:now,start:now,end:now,alertsOn:$('#alertsTonight').checked,snores:[],runs:[],alerts:[],noises:0,mins:[],gap:0,clips:0,ev:[],ver:2,micFail:0};
   S.alerts=night.alertsOn;saveS();
-  const bin=ctx.sampleRate/an.fftSize,lo=Math.round(60/bin),mid=Math.round(1000/bin),hi=Math.min(an.frequencyBinCount-1,Math.round(8000/bin));
-  REC={ctx,stream,src,an,proc,mute,ring,getPos:()=>rpos,night,td:new Float32Array(an.fftSize),fd:new Float32Array(an.frequencyBinCount),lo,mid,hi,
+  const bin=ctx.sampleRate/an.fftSize,lo=Math.max(1,Math.round(60/bin)),mid=Math.round(500/bin),fl=Math.round(2000/bin),hi=Math.min(an.frequencyBinCount-1,Math.round(4000/bin));
+  REC={ctx,stream,src,an,proc,mute,ring,getPos:()=>rpos,night,td:new Float32Array(an.fftSize),fd:new Float32Array(an.frequencyBinCount),lo,mid,fl,hi,paused:false,dbHist:[],
     floor:null,calib:[],ev:null,above:0,below:0,lastCand:0,run:null,muteUntil:0,lastAlert:0,lastLevel:0,lastClip:0,lastTick:now,minSum:0,minN:0,minIdx:0,dirty:false,lastSave:now,stopArm:0,lastDb:-100};
   REC.timer=setInterval(tick,50);
   REC.saver=setInterval(()=>saveNight(false),60000);
@@ -272,16 +281,18 @@ document.addEventListener('visibilitychange',()=>{if(REC&&document.visibilitySta
 function updateClock(){if(!REC)return;try{if(REC.ctx.state!=='running')REC.ctx.resume()}catch(e){}const n=REC.night,el=(Date.now()-n.start)/1000;$('#clock').textContent=hm(Date.now());
   $('#recInfo').textContent=REC.floor===null?'Calibrazione del rumore di fondo…':`In ascolto da ${dur(el)} · ${n.snores.length} russate · ${n.alerts.length} ${n.alerts.length===1?'intervento':'interventi'}${n.alertsOn?'':' (spenti)'}`}
 
+const mi0=(R,now)=>{const k=Math.floor(now/60000);if(k!==R._k){R._k=k;return true}return false};
 function tick(){
   const R=REC,n=R.night,now=Date.now();
   const gap=now-R.lastTick;if(gap>5000)n.gap+=gap/1000;R.lastTick=now;
+  if(R.paused)return;
   R.an.getFloatTimeDomainData(R.td);let s=0;for(let i=0;i<R.td.length;i++)s+=R.td[i]*R.td[i];
   const db=10*Math.log10(s/R.td.length+1e-12);
-  R.an.getFloatFrequencyData(R.fd);let pl=0,pa=0;for(let i=R.lo;i<=R.hi;i++){const p=Math.pow(10,R.fd[i]/10);pa+=p;if(i<=R.mid)pl+=p}
-  const lr=pa>0?pl/pa:0;
+  R.an.getFloatFrequencyData(R.fd);let pl=0,pa=0,lg=0,ar=0,nf=0;for(let i=R.lo;i<=R.hi;i++){const p=Math.pow(10,R.fd[i]/10)+1e-20;pa+=p;if(i<=R.mid)pl+=p;if(i<=R.fl){lg+=Math.log(p);ar+=p;nf++}}
+  const lr=pa>0?pl/pa:0,flat=nf?Math.exp(lg/nf)/(ar/nf):1;
   // calibrazione iniziale (3 s)
   if(R.floor===null){R.calib.push(db);if(R.calib.length>=60){const c=R.calib.slice().sort((a,b)=>a-b);R.floor=c[Math.floor(c.length*.3)];updateClock()}return}
-  const rel=db-R.floor;
+  const rel=db-R.floor;if(mi0(R,now))R.dbHist.push(Math.round(R.floor));
   // minuto
   const mi=Math.floor((now-n.start)/60000);if(mi!==R.minIdx){if(R.minN)n.mins[R.minIdx]=Math.round(R.minSum/R.minN*10)/10;R.minIdx=mi;R.minSum=0;R.minN=0}
   R.minSum+=Math.max(0,rel);R.minN++;
@@ -291,8 +302,8 @@ function tick(){
   // rumore di fondo adattivo (lento a salire, veloce a scendere)
   if(!R.ev){if(db<R.floor)R.floor+=(db-R.floor)*.05;else if(rel<S.sens)R.floor+=(db-R.floor)*.0015}
   // segmentazione eventi
-  if(!R.ev){if(rel>S.sens){R.above++;if(R.above>=3)R.ev={t0:now-R.above*50,peak:rel,lr:lr,k:1}}else R.above=0}
-  else{const e=R.ev;e.peak=Math.max(e.peak,rel);e.lr+=lr;e.k++;
+  if(!R.ev){if(rel>S.sens){R.above++;if(R.above>=3)R.ev={t0:now-R.above*50,peak:rel,lr:lr,fl:flat,k:1}}else R.above=0}
+  else{const e=R.ev;e.peak=Math.max(e.peak,rel);e.lr+=lr;e.fl+=flat;e.k++;
     if(rel<S.sens-3){R.below++;if(R.below>=6)endEvent(now-R.below*50)}else R.below=0;
     if(R.ev&&now-e.t0>6000)endEvent(now)}
   // chiusura episodio
@@ -302,9 +313,11 @@ function tick(){
 }
 function endEvent(tEnd){
   const R=REC,e=R.ev;R.ev=null;R.above=0;R.below=0;
-  const d=tEnd-e.t0,lr=e.lr/e.k;
+  const d=tEnd-e.t0,lr=e.lr/e.k,fl=e.fl/e.k,n=R.night;
   if(d<250)return;
-  if(d<=4500&&lr>0.5)candidate(e.t0,d,e.peak);else REC.night.noises++;
+  const snore=d<=4500&&lr>=0.45&&fl<=0.45&&e.peak>=S.sens+2;
+  if(n.ev.length<5000)n.ev.push([Math.round((e.t0-n.start)/100)/10,Math.round(d),Math.round(e.peak*10)/10,Math.round(lr*100)/100,Math.round(fl*100)/100,snore?1:0]);
+  if(snore)candidate(e.t0,d,e.peak);else n.noises++;
 }
 function candidate(t0,d,peak){
   const R=REC,n=R.night,ts=Math.round((t0-n.start)/100)/10,item=[ts,Math.round(d),Math.round(peak*10)/10];
@@ -324,21 +337,40 @@ function maybeAlert(t){
   let level;
   if(R.run.alerted){if(t-R.lastAlert<45000)return;level=Math.min(3,R.lastLevel+1)}
   else{if(R.lastAlert&&t-R.lastAlert<S.cool*60000)return;level=1}
-  const ms=play(level);R.muteUntil=Date.now()+ms;R.lastAlert=t;R.lastLevel=level;R.run.alerted=true;
+  ring(level);R.lastAlert=t;R.lastLevel=level;R.run.alerted=true;
   n.alerts.push([Math.round((t-n.start)/1000),level,null]);
 }
+async function ring(level){
+  const R=REC;if(!R||R.paused)return;R.paused=true;R.ev=null;R.above=0;
+  try{R.stream.getTracks().forEach(t=>t.stop());R.src.disconnect()}catch(e){}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  await new Promise(r=>setTimeout(r,250));
+  await playEl(level);
+  await new Promise(r=>setTimeout(r,400));
+  reopenMic();
+}
+async function reopenMic(){
+  const R=REC;if(!R)return;
+  try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}
+  try{const st=await getMic();if(!REC){st.getTracks().forEach(t=>t.stop());return}
+    R.stream=st;R.src=R.ctx.createMediaStreamSource(st);R.src.connect(R.an);R.src.connect(R.proc);
+    if(R.ctx.state!=='running')R.ctx.resume();R.muteUntil=Date.now()+1500;R.paused=false;$('#wlMsg').textContent='Lo schermo resterà acceso ✓ Tieni il telefono in carica.'}
+  catch(e){R.night.micFail++;$('#wlMsg').textContent='Microfono non riattivato: riprovo tra 15 s. Imposta Microfono su «Consenti» per questo sito.';setTimeout(reopenMic,15000)}
+}
 function maybeClip(t){
-  const R=REC;if(R.run.clipped||R.run.count<3||R.night.clips>=25||t-R.lastClip<240000)return;
+  const R=REC;if(!R.run||R.run.clipped||R.run.count<3||R.night.clips>=25||t-R.lastClip<240000)return;
   R.run.clipped=true;R.lastClip=t;R.night.clips++;
   const id=R.night.id+'-'+t,night=R.night.id,peak=R.run.first[2];
   setTimeout(()=>{if(!REC)return;const pos=REC.getPos(),out=new Int16Array(RING);for(let i=0;i<RING;i++)out[i]=REC.ring[(pos+i)%RING];
-    dbPut('clips',{id,night,t,peak,wav:wav(out)}).catch(()=>{})},4000);
+    const f=new Float32Array(RING);let y=0,xp=0,pk=0;for(let i=0;i<RING;i++){const x=out[i]/32768;y=.96*(y+x-xp);xp=x;f[i]=y;pk=Math.max(pk,Math.abs(y))}
+    const g=Math.min(60,.9/(pk||1));for(let i=0;i<RING;i++)out[i]=Math.round(f[i]*g*32767);
+    dbPut('clips',{id,night,t,peak,gain:Math.round(g),wav:wav(out,SR8)}).catch(()=>{})},4000);
 }
-function wav(pcm){const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+function wav(pcm,sr=SR8){const b=new ArrayBuffer(44+pcm.length*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
-  v.setUint32(24,SR8,true);v.setUint32(28,SR8*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,pcm.length*2,true);
   for(let i=0;i<pcm.length;i++)v.setInt16(44+i*2,pcm[i],true);return new Blob([b],{type:'audio/wav'})}
-async function saveNight(final){const R=REC;if(!R)return;const n=R.night;n.end=Date.now();
+async function saveNight(final){const R=REC;if(!R)return;const n=R.night;n.end=Date.now();n.dbHist=R.dbHist.slice(-900);
   if(final){if(R.run)closeRun();for(const a of n.alerts)if(a[2]===null)a[2]=true;if(R.minN)n.mins[R.minIdx]=Math.round(R.minSum/R.minN*10)/10}
   try{await dbPut('nights',JSON.parse(JSON.stringify(n)))}catch(e){}}
 async function stopNight(){
@@ -353,7 +385,7 @@ async function stopNight(){
 $('#startBtn').addEventListener('click',startNight);
 $('#stopBtn').addEventListener('click',()=>{if(!REC)return;const b=$('#stopBtn');
   if(Date.now()-REC.stopArm<4000){stopNight();return}REC.stopArm=Date.now();b.textContent='Tocca di nuovo per fermare';setTimeout(()=>b.textContent='Ferma la notte',4000)});
-$('#testBtn').addEventListener('click',()=>{if(REC){REC.muteUntil=Date.now()+play(1)}});
+$('#testBtn').addEventListener('click',()=>{if(REC)ring(1)});
 $('#darkBtn').addEventListener('click',()=>{$('#blackout').style.display='flex'});
 let lastTap=0;$('#blackout').addEventListener('click',()=>{const t=Date.now();if(t-lastTap<500)$('#blackout').style.display='none';lastTap=t});
 window.addEventListener('beforeunload',e=>{if(REC){saveNight(false);e.preventDefault();e.returnValue=''}});
@@ -398,12 +430,13 @@ async function renderReport(){
   <div class="fig" id="nightFig"><svg id="nightSvg"></svg><div class="tip" id="nightTip"></div></div>
   <div class="legend"><span><i style="background:var(--snore)"></i>Russate ogni 5 minuti</span><span><i style="background:#3a4366"></i>Rumore ambiente</span><span><i style="background:var(--alert);border-radius:50%"></i>Intervento sonoro</span></div>
   ${al.length?`<h2>Interventi</h2><div class="scroll"><table><tr><th>Ora</th><th>Livello</th><th>Esito</th></tr>${al.map(x=>`<tr><td>${hm(n.start+x[0]*1000)}</td><td>${x[1]}</td><td class="${x[2]?'ok':'no'}">${x[2]?'✓ silenzio per 3 min':'✗ hai continuato'}</td></tr>`).join('')}</table></div>`:''}
+  ${n.ev?`<details style="margin-top:20px"><summary class="mute">Dettagli tecnici</summary><p class="small mute">Suoni analizzati: ${n.ev.length} · riconosciuti come russate: ${n.ev.filter(e=>e[5]).length} · scartati: ${n.ev.filter(e=>!e[5]).length}. Rumore di fondo: ${n.dbHist&&n.dbHist.length?Math.round(n.dbHist.reduce((a,b)=>a+b,0)/n.dbHist.length)+' dBFS':'–'}. Microfono non riattivato: ${n.micFail||0} volte.</p></details>`:''}
   <h2>Momenti registrati</h2><div id="clips"><p class="small mute">Caricamento…</p></div>
   <div class="row" style="margin-top:24px"><button class="btn warn" id="delNight">Elimina questa notte</button></div>`;
   drawNight(n);
   const cl=(await clipsOf(n.id)).sort((x,y)=>x.t-y.t);
-  $('#clips').innerHTML=cl.length?cl.map((c,i)=>`<div class="clip"><span class="pill">${hm(c.t)}</span><audio controls preload="none" data-i="${i}"></audio></div>`).join('')+'<p class="small mute">14 secondi per ogni episodio lungo. Ascoltali: se senti pause e rantoli, parlane con un medico.</p>':'<p class="small mute">Nessuna registrazione salvata per questa notte.</p>';
-  $$('#clips audio').forEach(el=>{el.src=URL.createObjectURL(cl[+el.dataset.i].wav)});
+  $('#clips').innerHTML=cl.length?cl.map((c,i)=>`<div class="clip"><span class="pill">${hm(c.t)}</span><audio controls preload="none" data-i="${i}"></audio><a class="small" style="color:var(--snore)" data-d="${i}" download="russata-${hm(c.t).replace(':','')}.wav">Scarica</a></div>`).join('')+'<p class="small mute">14 secondi per ogni episodio lungo. Ascoltali: se senti pause e rantoli, parlane con un medico.</p>':'<p class="small mute">Nessuna registrazione salvata per questa notte.</p>';
+  $$('#clips audio').forEach(el=>{el.src=URL.createObjectURL(cl[+el.dataset.i].wav)});$$('#clips a[data-d]').forEach(a=>{a.href=URL.createObjectURL(cl[+a.dataset.d].wav)});
   const del=$('#delNight');del.addEventListener('click',async()=>{if(del.dataset.arm){await dbDel('nights',n.id);for(const c of cl)await dbDel('clips',c.id);await reload();REPORT_ID=null;renderReportSel();return}
     del.dataset.arm=1;del.textContent='Tocca di nuovo per eliminare';setTimeout(()=>{delete del.dataset.arm;del.textContent='Elimina questa notte'},4000)});
 }
